@@ -11,8 +11,8 @@ The app resolves `support/targets-v3.json` from branch **`master`**.
 
 | payloadId | KernelSU | Manager | exploit | status |
 | --- | --- | --- | --- | --- |
-| `q7q-F966BXXS9AZC8` | 3.3.2 (`ksud-s25u-kdp-332`, embedded module rebuilt from KernelSU v3.3.2 + Samsung KDP/RKP/DEFEX patch) | v3.3.2 | `cve-2026-43499-app.so` | built, static checks passed; on-device run pending |
-| `q7q-F966BXXS9AZC8-ksu325` | 3.2.5 (`ksud-s25u-kdp`) | v3.2.5 | `cve-2026-43499-app.so` | device-tested (root reached, KernelSU loaded via late-load) |
+| `q7q-F966BXXS9AZC8` | 3.3.2 (`ksud-s25u-kdp-332`, embedded module rebuilt from KernelSU v3.3.2 + Samsung KDP/RKP/DEFEX patch) | v3.3.2 | `cve-2026-43499-app.so` | device-tested: root reached on attempts 6/24 and 7/24, KernelSU 3.3.2 loaded, `su -c id` = uid 0 (`u:r:ksu:s0`) |
+| `q7q-F966BXXS9AZC8-ksu325` | 3.2.5 (`ksud-s25u-kdp`) | v3.2.5 | `cve-2026-43499-app.so` | device-tested: root reached and KernelSU 3.2.5 loaded via late-load |
 
 Common target data:
 
@@ -56,6 +56,27 @@ The payload binaries and the source patch contain English/ASCII messages only.
 
   (same as Developer options → Disable child process restrictions). The setting
   persists across reboots.
+- The `p0` physical oracle gate is a timing race: individual attempts can miss
+  (`p0 physical pipe reclaim miss`, exit status 255) and the supervisor retries up
+  to 24 times. A missed/raced attempt can rarely end in a kernel panic
+  (`_raw_spin_trylock+0x1c` at VA `0x80001000`, task `cve43499-run`), after which
+  the phone reboots automatically and root is lost. Simply run again.
+- On Galaxy Z Fold7, the app's optional **Auto soft restart** (KernelSU
+  `ksud soft-reboot` after a successful root) can leave the foldable display
+  switch stuck: closing the phone logs
+  `DisplaySwitchLatency: Wait for display switch timed out`, the inner panel
+  (`SDE_0`, 2184x1968) stays active and the cover panel (`SDE_1`, 1080x2520)
+  stays `display_on: 0`, so the external screen looks black even though Android
+  is rendering. Disable **Auto soft restart** in Root My Galaxy Next, or recover
+  without losing root with:
+
+  ```sh
+  adb shell su -c 'kill -9 $(pidof surfaceflinger)'
+  ```
+
+  The framework restarts (system_server/SystemUI) while the KernelSU module stays
+  loaded in the kernel; panel switching works again after the restart. A full
+  reboot also fixes it but clears the per-boot root.
 
 ## Documentation
 

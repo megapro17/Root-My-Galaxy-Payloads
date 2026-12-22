@@ -207,15 +207,102 @@ adb shell settings put global disable_child_process_restrictions 1
 ```
 
 The values persist across reboots. After this was applied the device was rebooted
-for a fresh run; the KernelSU 3.3.2 profile had not yet been re-tested on hardware
-when this document was written. If the 3.3.2 profile fails to load, switch to the
-`q7q-F966BXXS9AZC8-ksu325` fallback and the v3.2.5 manager.
+and the KernelSU 3.3.2 profile was tested successfully:
 
-## 9. Current status
+- 23:18:37–23:20:16: `exploit completed attempt=6/24`,
+  `pipe physrw ... done=1 root=1 ... uid=10476->0`, KernelSU 3.3.2 loaded
+  (`daemon=3.3.2, kernel=32767`, `Run finished: KernelSU loaded`).
+- 23:40:31–23:42:04: `exploit completed attempt=7/24`, same result; KernelSU 3.3.2
+  again loaded and the app triggered its optional KernelSU soft restart.
+- After the module was loaded, `su -c id` from adb returned
+  `uid=0(root) ... context=u:r:ksu:s0` and `/proc/modules` listed
+  `kernelsu ... Live ... (OE)`.
 
-- Exploit payload `6491c345...`: device-tested, root achieved on attempt 3/24.
-- KernelSU 3.2.5 pair: device-tested, `su -c id` returns uid 0 (`u:r:ksu:s0`).
-- KernelSU 3.3.2 pair: built and statically verified; on-device verification
-  pending a fresh boot/run through the app.
+Why the earlier 3.2.5 run did not show the soft-restart issue: on the 18:03 run
+the exploit and late-load succeeded, but the app failed at
+`Verifying KernelSU connection: KernelSU loaded, but the control channel did not
+answer; root is not available yet`, because the app had no root grant in KernelSU
+Manager at that moment. The run therefore stopped before the optional auto soft
+restart and no userspace restart happened. Both `ksud-s25u-kdp` (3.2.5) and
+`ksud-s25u-kdp-332` (3.3.2) contain `soft-reboot` / `emulated-soft-reboot`
+commands (verified with `strings`), so this is not a 3.2.5-vs-3.3.2 difference.
+
+## 9. Probabilistic panics during missed attempts
+
+The p0 gate is a timing race and many attempts can miss in one boot. Two runs
+ended in the same kernel panic before root was reached:
+
+- 23:14 run, attempt 8 (kernel log `dumpstate_lastkmsg_10_20261222_231725_KP.log.gz`);
+- 23:33 run, attempt 17, after attempts 1–16 returned status 255
+  (`dumpstate_lastkmsg_11_20261222_233744_KP.log.gz`).
+
+Signature in both cases:
+
+```
+cve43499-run: Unable to handle kernel paging request at virtual address 0000000080001000
+Internal error: Oops: 0000000096000005 [#1] PREEMPT SMP
+PC : _raw_spin_trylock+0x1c/0x98
+LR : rt_mutex_adjust_prio_chain+0x130/0x944
+Call trace:
+ _raw_spin_trylock
+ rt_mutex_adjust_prio_chain
+ rt_mutex_adjust_pi
+ __sched_setscheduler
+ __arm64_sys_sched_setattr
+Kernel panic - not syncing: Oops: Fatal exception
+```
+
+This is the same race class as the earlier KP5/7/8/9 crashes. The phone reboots
+automatically after the panic and the per-boot root is lost; the successful runs
+above show the payload itself works when a gate hit lands before a racing attempt
+panics.
+
+## 10. Fold7 display switching after KernelSU soft reboot
+
+When Root My Galaxy Next has **Auto soft restart** enabled
+(`AppPreferences.restartAfterRoot`), after a successful KernelSU load it runs
+`rmgnext-soft-reboot-keeper.sh` → `ksud soft-reboot`
+(`/data/local/tmp/rmgnext-soft-reboot.log`: `requesting KernelSU native soft reboot`
+/ `accepted`). This restarts the Android userspace (`zygote`/`system_server`)
+without rebooting the kernel; the KernelSU module stays loaded and root remains
+active.
+
+On this Galaxy Z Fold7 the userspace-only soft reboot left the foldable display
+switch stuck:
+
+- closing the phone: `onDeviceStateChanged: CLOSED`, `IsFolded: true`, hall
+  `flip close`;
+- SystemUI logs `DisplaySwitchLatency: Wait for display switch timed out`;
+- kernel `dmesg`: inner panel `SDE_0` (2184x1968) stays `display_on: 1`, cover
+  panel `SDE_1` (1080x2520) stays `display_on: 0`;
+- Android keeps rendering the lockscreen on the inner display while the cover
+  screen stays black; opening the phone shows the inner screen normally.
+
+Recovery without losing root:
+
+```sh
+adb shell su -c 'kill -9 $(pidof surfaceflinger)'
+```
+
+Killing SurfaceFlinger makes init restart it and `system_server`/SystemUI restart
+with it, while the kernel module and KernelSU root stay loaded; after that the
+cover panel becomes active (`SDE_1 1080x2520 display_on:1`) and fold switching
+works again. A full reboot also restores normal panel switching but clears the
+per-boot root. To avoid the issue, disable **Auto soft restart** in the app.
+
+## 11. Current status
+
+- Exploit payload `6491c345...`: device-tested; root achieved on attempts 6/24
+  and 7/24 in separate boots.
+- KernelSU 3.2.5 pair: device-tested earlier (exploit + late-load loaded; note the
+  control-channel verification failure on the 18:03 run before the app was granted
+  root in KernelSU Manager).
+- KernelSU 3.3.2 pair: **device-tested** — module loaded, daemon reports 3.3.2
+  (kernel 32767), `su -c id` returns uid 0 (`u:r:ksu:s0`), `/proc/modules` shows
+  `kernelsu ... Live`.
 - Manager version must match module version (3.3.2 profile ↔ v3.3.2 manager;
   3.2.5 profile ↔ v3.2.5 manager).
+- Known operational notes: disable the Android phantom-process monitor before
+  running from the app (section 8), expect occasional kernel panic on missed
+  p0 attempts (section 9), and disable Auto soft restart to avoid the Fold7
+  display-switch stall (section 10).
