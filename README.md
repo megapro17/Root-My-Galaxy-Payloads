@@ -3,24 +3,65 @@
 Payload feed for [Root My Galaxy Next](https://github.com/rushiranpise/Root-My-Galaxy-Next).
 
 Add this repository as a payload source in the app:
-**Settings → Payload Management → Sources → Add source**.
+**Settings → Payload Management → Sources → Add source → `megapro17/Root-My-Galaxy-Payloads`**.
 
-## Profile
+The app resolves `support/targets-v3.json` from branch **`master`**.
+
+## Profiles
+
+| payloadId | KernelSU | Manager | exploit | status |
+| --- | --- | --- | --- | --- |
+| `q7q-F966BXXS9AZC8` | 3.3.2 (`ksud-s25u-kdp-332`, embedded module rebuilt from KernelSU v3.3.2 + Samsung KDP/RKP/DEFEX patch) | v3.3.2 | `cve-2026-43499-app.so` | built, static checks passed; on-device run pending |
+| `q7q-F966BXXS9AZC8-ksu325` | 3.2.5 (`ksud-s25u-kdp`) | v3.2.5 | `cve-2026-43499-app.so` | device-tested (root reached, KernelSU loaded via late-load) |
+
+Common target data:
 
 | field | value |
 | --- | --- |
-| payloadId | `q7q-F966BXXS9AZC8` |
 | model | `SM-F966B` (Galaxy Z Fold7) |
+| product / codename | `q7q` / `q7qxxx` |
 | firmware | `F966BXXS9AZC8` / `BP2A.250605.031.A3.F966BXXS9AZC8` |
+| Android | 16 / SDK 36 |
 | kernel | `6.6.57-android15-8-31566393-abogkiF966BXXS9AZC8-4k` |
 | KMI | `android15-6.6` |
-| flow | CVE-2026-43499 (`cve-2026-43499-app.so`) + KernelSU late-load (`ksud-s25u-kdp`) |
-
-Manifest: `support/targets-v3.json` on branch `master`.
+| flow | CVE-2026-43499 physical-page oracle + KernelSU late-load (`ksud late-load`) |
 
 ## Artifacts
 
-- `artifacts/q7q-F966BXXS9AZC8/cve-2026-43499-app.so` — 130600 bytes,
-  sha256 `b0641d8f267df40b27919f2495d8b14e9593e0ea4c6bb8fc763c694cd5e92e45`
-- `kernelsu/ksud-s25u-kdp` — 6407096 bytes,
-  sha256 `fa3edcc7d168637394877b30cb1f909d762dda788ec14051f4ae79edd6562d63`
+| file | size | sha256 |
+| --- | --- | --- |
+| `artifacts/q7q-F966BXXS9AZC8/cve-2026-43499-app.so` | 133320 | `6491c345c7674fd8f29781d208a10249cbb3ce6d08d9b4207674e1c2309d2390` |
+| `kernelsu/ksud-s25u-kdp-332` | 7742176 | `4094d14f137f1a94848f17838104157509ffb4c7677dde8035954a195e6ad15c` |
+| `kernelsu/ksud-s25u-kdp` | 6407096 | `fa3edcc7d168637394877b30cb1f909d762dda788ec14051f4ae79edd6562d63` |
+
+The payload binaries and the source patch contain English/ASCII messages only.
+
+## Usage notes
+
+- The KernelSU Manager version must match the module version: v3.3.0+ changed APK
+  signature-block parsing, so the 3.3.2 module expects the v3.3.2 manager; use the
+  3.2.5 fallback profile with the v3.2.5 manager if the 3.3.2 profile fails.
+- Root is per-boot: the module is loaded through `ksud late-load` after the exploit
+  succeeds and is lost on reboot. Nothing is written to the boot partition.
+- The exploit forks up to ~1000 short-lived helper processes (`prepare_ctx.mm_cnt =
+  32 * 25 = 800`, plus spray/pre/post children) for `mm_struct` slab grooming.
+  Android 12+ limits "phantom processes" to 32 and may SIGKILL the payload with
+  `137` while it is running from an app (`Trimming phantom processes` in
+  `logcat -b events`). Disable the limiter before running the app:
+
+  ```sh
+  adb shell settings put global settings_enable_monitor_phantom_procs 0
+  adb shell settings put global disable_child_process_restrictions 1
+  ```
+
+  (same as Developer options → Disable child process restrictions). The setting
+  persists across reboots.
+
+## Documentation
+
+- [`docs/PORTING.md`](docs/PORTING.md) — detailed porting, debugging and build log
+  (offsets derivation, crash root causes, KernelSU 3.3.2 rebase, feed setup).
+- [`docs/port-q7q-F966BXXS9AZC8.patch`](docs/port-q7q-F966BXXS9AZC8.patch) — source
+  patch against [BuSung-dev/Root-My-Galaxy-Payloads](https://github.com/BuSung-dev/Root-My-Galaxy-Payloads)
+  at commit `6e3223e` (target profile + exploit fixes), needed to rebuild the
+  `cve-2026-43499-app.so` artifact.
