@@ -3,7 +3,30 @@
   "payloads": [
     {
       "payloadId": "q7q-F966BXXS9AZC8",
-      "displayName": "Galaxy Z Fold 7 (SM-F966B AZC8) | Kernel 6.6.57",
+      "displayName": "Galaxy Z Fold 7 (SM-F966B AZC8) | Kernel 6.6.57 | KernelSU 3.3.2",
+      "models": [
+        "SM-F966B"
+      ],
+      "kernelVersions": [
+        "6.6.57-android15-8-31566393-abogkiF966BXXS9AZC8-4k",
+        "6.6.57"
+      ],
+      "flavor": "kernelsu",
+      "exploit": {
+        "url": "https://raw.githubusercontent.com/megapro17/Root-My-Galaxy-Payloads/master/artifacts/q7q-F966BXXS9AZC8/cve-2026-43499-app.so",
+        "size": 133320,
+        "sha256": "6491c345c7674fd8f29781d208a10249cbb3ce6d08d9b4207674e1c2309d2390"
+      },
+      "kernelsu": {
+        "url": "https://raw.githubusercontent.com/megapro17/Root-My-Galaxy-Payloads/master/kernelsu/ksud-s25u-kdp-332",
+        "size": 7742176,
+        "sha256": "4094d14f137f1a94848f17838104157509ffb4c7677dde8035954a195e6ad15c",
+        "version": "3.3.2"
+      }
+    },
+    {
+      "payloadId": "q7q-F966BXXS9AZC8-ksu325",
+      "displayName": "Galaxy Z Fold 7 (SM-F966B AZC8) | Kernel 6.6.57 | KernelSU 3.2.5",
       "models": [
         "SM-F966B"
       ],
@@ -20,7 +43,8 @@
       "kernelsu": {
         "url": "https://raw.githubusercontent.com/megapro17/Root-My-Galaxy-Payloads/master/kernelsu/ksud-s25u-kdp",
         "size": 6407096,
-        "sha256": "fa3edcc7d168637394877b30cb1f909d762dda788ec14051f4ae79edd6562d63"
+        "sha256": "fa3edcc7d168637394877b30cb1f909d762dda788ec14051f4ae79edd6562d63",
+        "version": "3.2.5"
       }
     }
   ]
