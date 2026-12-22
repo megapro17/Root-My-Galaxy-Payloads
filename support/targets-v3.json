@@ -14,8 +14,8 @@
       "flavor": "kernelsu",
       "exploit": {
         "url": "https://raw.githubusercontent.com/megapro17/Root-My-Galaxy-Payloads/master/artifacts/q7q-F966BXXS9AZC8/cve-2026-43499-app.so",
-        "size": 132680,
-        "sha256": "1d3b38c7a38003aaec9fddff04d11baac2777532aa4169edcb9f564fd279a76b"
+        "size": 133320,
+        "sha256": "6491c345c7674fd8f29781d208a10249cbb3ce6d08d9b4207674e1c2309d2390"
       },
       "kernelsu": {
         "url": "https://raw.githubusercontent.com/megapro17/Root-My-Galaxy-Payloads/master/kernelsu/ksud-s25u-kdp",
